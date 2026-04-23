@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "You Are Your Own Mechanic",
+    "slug": "you-are-your-own-mechanic",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "scheme": "mechanic",
+    "newArchEnabled": true,
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yourhandle.mechanic"
+    },
+    "android": {
+      "package": "com.yourhandle.mechanic"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
