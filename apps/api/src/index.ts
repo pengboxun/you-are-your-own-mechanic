@@ -20,6 +20,60 @@ app.use("*", cors());
 
 app.get("/", (c) => c.text("mechanic-api ok"));
 
+app.get("/api/vehicle-image", async (c) => {
+  const make = c.req.query("make") ?? "";
+  const model = c.req.query("model") ?? "";
+  const year = c.req.query("year") ?? "";
+  if (!make) return c.json({ url: null });
+
+  for (const title of [
+    year ? `${year} ${make} ${model}` : null,
+    `${make} ${model}`,
+    make,
+  ].filter((t): t is string => !!t)) {
+    const slug = encodeURIComponent(title.trim().replace(/\s+/g, "_"));
+    try {
+      const res = await fetch(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`,
+        { headers: { "User-Agent": "YouAreYourOwnMechanic/1.0 (cgpetey@gmail.com)" } },
+      );
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        thumbnail?: { source: string };
+        originalimage?: { source: string };
+      };
+      // Prefer thumbnail; skip SVG-derived images and fall back to originalimage
+      const src = [data.thumbnail?.source, data.originalimage?.source]
+        .filter((s): s is string => !!s && !s.includes(".svg"))
+        .at(0);
+      if (src) return c.json({ url: src });
+    } catch {}
+  }
+
+  return c.json({ url: null });
+});
+
+app.get("/api/image-proxy", async (c) => {
+  const url = c.req.query("url");
+  if (!url) return c.text("missing url", 400);
+
+  const upstream = await fetch(url, {
+    headers: {
+      "User-Agent": "YouAreYourOwnMechanic/1.0 (cgpetey@gmail.com)",
+      "Referer": "https://en.wikipedia.org/",
+    },
+  });
+  if (!upstream.ok) return c.text("upstream error", 502);
+
+  const contentType = upstream.headers.get("Content-Type") ?? "image/jpeg";
+  return new Response(upstream.body, {
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "public, max-age=31536000, immutable",
+    },
+  });
+});
+
 app.post("/api/guide", async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = GuideRequestSchema.safeParse(body);

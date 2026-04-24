@@ -1,6 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   FlatList,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -10,6 +13,28 @@ import {
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import type { Vehicle } from "@mechanic/shared";
 import { loadGarage } from "../src/garage";
+import { fetchVehicleImageUrl, preloadVehicleImages } from "../src/vehicleImage";
+
+function VehicleImage({ make, model, year }: { make: string; model: string; year: number }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    fetchVehicleImageUrl(make, model, year).then((u) => {
+      console.log(`[VehicleImage] ${year} ${make} ${model} → ${u}`);
+      setUrl(u);
+    });
+  }, [make, model, year]);
+
+  if (!url) return <View style={styles.vehicleImgPlaceholder} />;
+  return (
+    <Image
+      source={{ uri: url }}
+      style={styles.vehicleImg}
+      resizeMode="cover"
+      onLoad={() => console.log(`[VehicleImage] loaded: ${url}`)}
+      onError={(e) => console.log(`[VehicleImage] error: ${e.nativeEvent.error}`)}
+    />
+  );
+}
 
 export default function Home() {
   const [garage, setGarage] = useState<Vehicle[]>([]);
@@ -22,6 +47,7 @@ export default function Home() {
       loadGarage().then((g) => {
         setGarage(g);
         if (!selected && g.length > 0) setSelected(g[0] ?? null);
+        preloadVehicleImages(g);
       });
     }, [selected]),
   );
@@ -42,7 +68,10 @@ export default function Home() {
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <Text style={styles.sectionLabel}>Your vehicles</Text>
 
       {garage.length === 0 ? (
@@ -60,6 +89,7 @@ export default function Home() {
             horizontal
             data={garage}
             keyExtractor={(v) => `${v.year}-${v.make}-${v.model}`}
+            style={styles.garageList}
             contentContainerStyle={styles.garageRow}
             showsHorizontalScrollIndicator={false}
             renderItem={({ item }) => {
@@ -72,10 +102,13 @@ export default function Home() {
                   onPress={() => setSelected(item)}
                   style={[styles.vehicleCard, isSel && styles.vehicleCardActive]}
                 >
-                  <Text style={styles.vehicleYear}>{item.year}</Text>
-                  <Text style={styles.vehicleName}>
-                    {item.make} {item.model}
-                  </Text>
+                  <VehicleImage make={item.make} model={item.model} year={item.year} />
+                  <View style={styles.vehicleCardBody}>
+                    <Text style={styles.vehicleYear}>{item.year}</Text>
+                    <Text style={styles.vehicleName}>
+                      {item.make} {item.model}
+                    </Text>
+                  </View>
                 </Pressable>
               );
             }}
@@ -110,7 +143,7 @@ export default function Home() {
           </Pressable>
         </>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -131,19 +164,23 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   emptyText: { color: "#cbd5e1", fontSize: 16 },
+  garageList: { flexGrow: 0 },
   garageRow: { gap: 12, paddingVertical: 4 },
   vehicleCard: {
     backgroundColor: "#111c31",
     borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
+    overflow: "hidden",
     borderWidth: 2,
     borderColor: "transparent",
-    minWidth: 160,
+    width: 160,
+    height: 160,
   },
   vehicleCardActive: { borderColor: "#3b82f6" },
-  vehicleYear: { color: "#94a3b8", fontSize: 13 },
-  vehicleName: { color: "#f8fafc", fontSize: 18, fontWeight: "600" },
+  vehicleCardBody: { paddingVertical: 8, paddingHorizontal: 12 },
+  vehicleImg: { width: 160, height: 100 },
+  vehicleImgPlaceholder: { width: 160, height: 100, backgroundColor: "#0f172a" },
+  vehicleYear: { color: "#94a3b8", fontSize: 12 },
+  vehicleName: { color: "#f8fafc", fontSize: 15, fontWeight: "600" },
   addLink: { marginTop: 12, alignSelf: "flex-start" },
   addLinkText: { color: "#60a5fa", fontSize: 14 },
   input: {
